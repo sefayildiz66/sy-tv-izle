@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SY TV</title><link rel="icon" href="sytv-512.png"><link rel="stylesheet" href="tv.css"></head>
+<body>
+<main id="home">
+<header><img src="sytv-512.png" alt="SY TV"><strong>SY <b>TV</b></strong><span id="status">Televizyon</span><time id="clock"></time></header>
+<div id="layout"><aside><small>KÜTÜPHANE</small><nav id="nav"></nav></aside>
+<section><div class="top"><h1 id="heading">Kanallar</h1><span id="count"></span></div><div id="rows"></div></section></div>
+<footer><b>↑ ↓</b> Gez <b>← →</b> Bölüm değiştir <b>OK</b> Seç <b>★</b> Favori <b>Geri</b> Dön</footer>
+</main>
+<div id="player" hidden><video id="video" playsinline></video><div id="info"></div><button id="leave">‹ Geri</button></div>
+<div id="overlay" hidden><article><h2 id="modalTitle"></h2><p id="tip"></p><input id="entry" autocomplete="off" spellcheck="false"><div id="keys"></div><div id="actions"></div><p id="note"></p></article></div>
+<div id="toast" hidden></div>
+<script src="hls.js"></script><script src="regions.js"></script><script src="tv.js"></script>
+</body></html>
