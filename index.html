@@ -6,7 +6,14 @@
 <header><strong>SY <b>TV</b></strong><button class="primary" onclick="openAdd()">＋ Yayın ekle</button></header>
 <div id="hero"><button onclick="play('test.mp4','Görüntü ve ses testi · 15 sn')">▶　Testi oynat</button></div>
 <div hidden id="screen"><video controls playsinline id="v"></video><div class="row"><span id="now" style="flex:1"></span><button onclick="stopVideo()">Kapat</button></div></div><div id="status" role="status"></div>
-<p><small>Kanalların ve favorilerin yalnızca bu tarayıcıda saklanır.</small></p><section><h2>Kanallarım</h2><small id="count"></small></section>
+<div class="row"><button id="pairOpen">TV ile eşleştir</button><small id="pairState" role="status"></small></div>
+<dialog id="pairDialog"><section><h2>Samsung TV</h2><button onclick="this.closest('dialog').close()">Kapat</button></section>
+<div id="pinBox"><p>SY TV’de “iPhone ile eşleştir”i seç. Yalnızca kendi TV’ndeki kodu gir.</p>
+<input id="pairCode" inputmode="numeric" placeholder="0000 0000 0000" maxlength="14" autocomplete="off">
+<p>Kanalların, yayın adreslerin, ülkeler ve favorilerin bu TV’ye gönderilir. Liste Neon’da şifreli saklanır. Son gönderimden 180 gün sonra bağlantı sona erer.</p>
+<button class="primary" id="pairSubmit">Eşleştir ve listeyi gönder</button></div>
+<button id="unlink" hidden>Eşleştirmeyi kaldır ve bulut kopyasını sil</button>
+<p role="status" id="pairNotice"></p></dialog><section><h2>Kanallarım</h2><small id="count"></small></section>
 <div id="filters" hidden><nav><button id="all" onclick="filterFav(false)">Tümü</button><button id="fav" onclick="filterFav(true)">☆ Favoriler</button><select id="group" aria-label="Kategori"></select></nav><select id="country" aria-label="Ülke"></select><input id="search" type="search" placeholder="Kanal ara" aria-label="Kanal ara"></div>
 <div id="rows"></div><div id="empty"><h2>İlk kanalını ekle</h2><p>IPTV-Org Türkiye listesini ekle veya kendi M3U dosyanı seç.</p><button class="primary" id="turkey" style="margin:5px">Türkiye listesini ekle</button><button onclick="openAdd('file')">M3U dosyası seç</button></div>
 <details><summary>iPhone ana ekranına ekle</summary><p>Safari’de Paylaş menüsünden Ana Ekrana Ekle’yi seç. Görünüyorsa Web Uygulaması Olarak Aç seçeneğini etkinleştir ve Ekle’ye dokun. Kanallarını ana ekrandaki simgeden açtıktan sonra ekle.</p></details>
@@ -15,5 +22,56 @@
 <input id="nameField" placeholder="Kanal adı" maxlength="90"><input type="url" id="urlField" placeholder="https://…/yayin.m3u8" autocapitalize="off" autocomplete="off"><input type="file" id="fileField" hidden>
 <select id="assign" aria-label="Yayının ülkesi"><option value="">Ülkeyi otomatik belirle</option></select><p id="hint"></p><small>İzleme iznin olan HTTPS kaynaklarını kullan.</small><div id="err" role="alert"></div><button id="save" class="primary">Ekle</button></dialog>
 <dialog id="editCountry"><h2 id="editTitle" style="overflow-wrap:anywhere"></h2><select aria-label="Kanalın ülkesi" id="editSelect"></select><button id="editSave" class="primary">Ülkeyi kaydet</button><button style="margin-top:10px;width:100%" onclick="document.getElementById('editCountry').close()">Vazgeç</button></dialog>
-<script src="app.js?v=country1"></script></html>
+<script src="app.js?v=country1"></script><script>
+;(()=>{
+const endpoint='https://br-royal-forest-bh570rpc-sytvpair.compute.c-10.eu-central-1.aws.neon.tech/',slot='sy.writer.v1'
+let key=localStorage.getItem(slot),busy=false,timer,dirty=!!key
+const state=t=>$('pairNotice').textContent=$('pairState').textContent=t
+function ui(){
+ $('pinBox').hidden=!!key
+ $('unlink').hidden=!key
+ $('pairOpen').textContent=key?'TV bağlı':'TV ile eşleştir'
+}
+function snapshot(){return items.map(x=>({n:x.n,u:x.u,c:infer(x),f:!!x.f}))}
+async function post(data){
+ const cancel=new AbortController(),timeout=setTimeout(()=>cancel.abort(),30000)
+ try{
+ const r=await fetch(endpoint,{method:'POST',body:JSON.stringify(data),credentials:'omit',signal:cancel.signal})
+ if(!r.ok)throw Error(r.status)
+ return await r.json()
+ }finally{clearTimeout(timeout)}
+}
+function forget(){localStorage.removeItem(slot);key=null;dirty=false;ui()}
+async function sync(op='save'){
+ if(busy||(!key&&op!=='pair'))return
+ const code=$('pairCode').value.replace(/\s/g,'')
+ if(op==='pair'&&!/^\d{12}$/.test(code))return state('TV’deki 12 rakamı gir.')
+ busy=true;dirty=false
+ $('pairSubmit').disabled=$('unlink').disabled=true
+ state('Bağlanıyor…')
+ try{
+ const token=key||Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
+ const result=await post({op,code,key:token,items:op==='drop'?undefined:snapshot()})
+ if(op==='drop'){forget();state('Eşleştirme kaldırıldı.');return}
+ if(!result.rev)throw Error()
+ if(op==='pair'){localStorage.setItem(slot,token);key=token;$('pairCode').value='';ui()}
+ state('Liste gönderildi · '+new Date().toLocaleTimeString('tr'))
+ }catch(e){
+ if(e.message==='404'){if(key)forget();state('Kod veya bağlantı geçersiz. TV’den yeni kod al.')}
+ else if(e.message==='413')state('Liste çok büyük. Kanal sayısını azalt.')
+ else{state('Bağlantı kurulamadı. '+(op==='save'?'Yeniden denenecek.':'Tekrar dene.'));if(op==='save'){dirty=true;clearTimeout(timer);timer=setTimeout(()=>sync(),30000)}}
+ }finally{busy=false;$('pairSubmit').disabled=$('unlink').disabled=false;if(key&&dirty&&!timer)queue()}
+}
+function queue(){if(!key&&!busy)return;dirty=true;clearTimeout(timer);timer=setTimeout(()=>{timer=null;if(dirty)sync()},450)}
+const original=persist
+persist=function(...args){original(...args);queue()}
+$('pairOpen').onclick=()=>$('pairDialog').showModal()
+$('pairSubmit').onclick=()=>sync('pair')
+$('unlink').onclick=()=>sync('drop')
+window.addEventListener('online',queue)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();else if(dirty&&!busy&&key)sync()})
+ui();if(key)queue()
+})()
+</script></html>
+
 
